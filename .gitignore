@@ -1,0 +1,7 @@
+.claude/
+node_modules/
+dist/
+release/
+build/
+*.json.bak
+pixel-desenho*.json

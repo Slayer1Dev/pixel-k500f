@@ -1,0 +1,56 @@
+{
+  "name": "pixel-k500f",
+  "productName": "Pixel",
+  "version": "1.2.0",
+  "description": "Luz tecla por tecla para o Machenike K500F-B81",
+  "author": "Slayer1Dev",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "node icon.js && electron-builder --win --x64",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.slayer1.pixel",
+    "productName": "Pixel",
+    "copyright": "Copyright © 2026 Slayer1Dev",
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "files": [
+      "package.json",
+      "main.js",
+      "index.html",
+      "style.css",
+      "core.js",
+      "app.js",
+      "LICENSE"
+    ],
+    "electronDist": "node_modules/electron/dist",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pixel",
+      "artifactName": "Pixel-Setup-${version}.${ext}"
+    }
+  }
+}

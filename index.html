@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Slayer1Dev">
+<title>Pixel</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <svg viewBox="0 0 17 29" width="17" height="29" aria-hidden="true">
+      <path d="M0 0h5v5H0zM6 0h5v5H6zM12 0h5v5h-5zM0 6h5v5H0zM12 6h5v5h-5zM0 12h5v5H0zM6 12h5v5H6zM12 12h5v5h-5zM0 18h5v5H0zM0 24h5v5H0z"/>
+    </svg>
+    <div><h1>Pixel</h1><p>para Machenike K500F</p></div>
+  </div>
+  <nav id="modes" aria-label="Modos"></nav>
+  <a class="author" href="https://github.com/Slayer1Dev" target="_blank" rel="noopener">Slayer1Dev</a>
+</aside>
+
+<main>
+  <header>
+    <h2 id="title"></h2>
+    <div class="actions">
+      <span id="device"><i></i><span id="deviceText">Desconectado</span></span>
+      <button id="reset" title="Volta ao mapa de teclas original" hidden>Restaurar teclas</button>
+      <button id="calibrate">Calibrar</button>
+      <button id="connect" class="primary">Conectar</button>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div id="board"><div id="keyboard">
+      <button id="knob" title="Role a rodinha do mouse para mudar o brilho" aria-label="Brilho"><i></i></button>
+    </div></div>
+  </div>
+
+  <div id="status" role="status">Sem teclado: a tela funciona como simulador.</div>
+  <div class="calibration">
+    <button id="skip" hidden>Pular (nada acendeu)</button>
+    <button id="stop" hidden>Salvar e terminar</button>
+    <button id="cancel" hidden>Cancelar</button>
+  </div>
+
+  <section class="panel">
+    <div class="row">
+      <div class="field"><span>Cor</span><div id="swatches"></div><input type="color" id="color" value="#00c2ff" aria-label="Outra cor" title="Outra cor"></div>
+      <label class="field"><span>Brilho</span><input type="range" id="brightness" min="10" max="100" value="100"></label>
+      <label class="field"><span>Velocidade</span><input type="range" id="speed" min="1" max="15" value="6"></label>
+      <label class="field only music"><span>Sensibilidade</span><input type="range" id="sensitivity" min="1" max="10" value="5"></label>
+    </div>
+
+    <div class="row only text spell"><input type="text" id="text" value="SLAYER1DEV" maxlength="60" aria-label="Palavra" placeholder="Escreva aqui"></div>
+
+    <div class="row only paint anim">
+      <label class="check"><input type="checkbox" id="eraser"> Borracha</label>
+      <button id="fill">Pintar tudo</button>
+      <button id="clear">Limpar</button>
+      <span class="sep"></span>
+      <button id="prev" aria-label="Quadro anterior">‹</button>
+      <span id="frameLabel"></span>
+      <button id="next" aria-label="Próximo quadro">›</button>
+      <button id="add">Novo quadro</button>
+      <button id="remove">Apagar quadro</button>
+    </div>
+    <div class="row only paint anim">
+      <button id="export">Salvar arquivo</button>
+      <label class="file">Abrir arquivo<input type="file" id="import" accept=".json"></label>
+    </div>
+
+    <p id="hint"></p>
+  </section>
+</main>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
