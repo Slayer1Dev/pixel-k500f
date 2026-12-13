@@ -1,0 +1,27 @@
+# Ao enviar uma tag v*, testa, monta o instalador no Windows e cria a Release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: node node_modules/electron/install.js
+      - run: node --test
+      - run: npm run dist -- --publish never
+      - name: Criar a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: >
+          gh release create "$GITHUB_REF_NAME" release/Pixel-Setup-*.exe
+          --title "Pixel $GITHUB_REF_NAME"
+          --notes "Instalador para Windows 10 e 11. Ele não é assinado: se o Windows avisar, clique em Mais informações e Executar assim mesmo. Teclado suportado: Machenike K500F-B81, ligado pelo cabo."

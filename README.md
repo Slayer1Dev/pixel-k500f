@@ -4,6 +4,10 @@ Luz **tecla por tecla** para o teclado Machenike K500F-B81 (USB `258A:010C`), po
 
 ![Tela do Pixel](docs/pixel.png)
 
+## Baixar
+
+**[Instalador para Windows](https://github.com/Slayer1Dev/pixel-k500f/releases/latest)** (não é assinado: se o Windows avisar, clique em **Mais informações → Executar assim mesmo**).
+
 ## Modos
 
 - **Criar:** desenho, animação em quadros, letreiro e soletrar
