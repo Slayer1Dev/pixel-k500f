@@ -25,7 +25,7 @@ Feche outros programas de RGB e escolha o teclado no menu abaixo de **Pixel**. D
 | --- | --- |
 | Machenike K500F-B81 · USB `258A:010C` | Controle ao vivo e calibração. |
 | Attack Shark X85 · 2,4 GHz `0C45:FEFE` | Escolha **X85 · 2,4 GHz** e acorde o teclado. Confira a bateria na tela. |
-| Attack Shark X85 · USB `0C45:8006` | Ligue o cabo de dados e coloque em modo USB. RGB por tecla ao vivo experimental, testado em simulação. |
+| Attack Shark X85 · USB `0C45:8006` | Ligue o cabo de dados e coloque em modo USB. RGB por tecla ao vivo, testado no teclado em 13/12/2026. Todos os efeitos saem por tecla. |
 
 ### X85 por cabo
 
@@ -40,6 +40,8 @@ O Pixel usa os mesmos 22 efeitos do K500F nos dois layouts. A Cobrinha visita as
 - Para usar um dos 19 efeitos internos ou apagar a iluminação, selecione **Efeito do X85**, escolha o efeito e clique em **Gravar no X85**.
 - O receptor é compartilhado por vários modelos. Selecione essa opção somente para o X85 SONIX. Bluetooth e outras revisões não foram validados.
 - O argumento opcional `--x85-radio` seleciona o X85 na primeira abertura e usa uma pasta de preferências própria (Pixel X85), permitindo coexistir com a versão anterior.
+
+Sem fio não há cor por tecla ao vivo: para os efeitos completos, use o cabo.
 
 Em 13/12/2026, foram confirmados no X85 físico pelo receptor a leitura de bateria, o movimento de uma faixa de luz e um desenho com WASD vermelho e demais teclas azuis.
 
