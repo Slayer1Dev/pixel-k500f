@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const { KEYS, DEFAULT_MAP, LED_COUNT, VENDOR_ID, PRODUCT_ID, REPORT_ID, EFFECTS, REACTIVE,
+  const { KEYS, DEFAULT_MAP, completeMap, LED_COUNT, VENDOR_ID, PRODUCT_ID, REPORT_ID, EFFECTS, REACTIVE,
     buildReport, textColumns, marqueeFrame, effectFrame, reactiveFrame, equalize, musicFrame, keyColor, BAND_EDGES, spellKeys, spellFrame } = window.K500;
   const $ = id => document.getElementById(id);
   const blank = () => KEYS.map(() => '#000000');
@@ -16,7 +16,7 @@
   let frames = store.get('k500.frames', null);
   if (!validFrames(frames)) frames = [blank()];
   let map = store.get('k500.map', null);
-  map = (validMap(map) ? map : DEFAULT_MAP).slice();
+  map = completeMap(validMap(map) ? map : DEFAULT_MAP);
 
   let current = 0, mode = 'rainbow', device = null, wanted = false, paused = false;
   let painting = false, step = 0, lastStep = 0, modeStart = 0, calibrating = -1, presses = [], audio = null;
@@ -202,7 +202,7 @@
     if (calibrating >= LED_COUNT || map.every(led => led >= 0)) return endCalibration();
     calibrationStatus();
   }
-  const savedMap = () => { const m = store.get('k500.map', null); return (validMap(m) ? m : DEFAULT_MAP).slice(); };
+  const savedMap = () => { const m = store.get('k500.map', null); return completeMap(validMap(m) ? m : DEFAULT_MAP); };
   // "Restaurar teclas" só aparece quando existe uma calibração salva.
   const showReset = () => { $('reset').hidden = localStorage.getItem('k500.map') === null; };
   function resetMap() {
@@ -226,7 +226,8 @@
     const missing = map.filter(led => led < 0).length;
     if (missing < KEYS.length) {
       store.set('k500.map', map);
-      status(`Calibração salva. Teclas sem luz definida: ${missing}.`);
+      map = completeMap(map);
+      status(`Calibração salva. Teclas não calibradas (${missing}) seguem o mapa original.`);
     } else {
       map = savedMap();
       status('Calibração cancelada.');
@@ -360,7 +361,7 @@
       const data = JSON.parse(await e.target.files[0].text());
       if (!validFrames(data.frames)) throw new Error('formato');
       frames = data.frames;
-      if (validMap(data.map)) { map = data.map; store.set('k500.map', map); showReset(); }
+      if (validMap(data.map)) { map = completeMap(data.map); store.set('k500.map', map); showReset(); }
       setFrame(0);
       saveFrames();
     } catch { status('Arquivo inválido.'); }

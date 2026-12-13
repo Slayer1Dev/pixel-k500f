@@ -39,6 +39,12 @@
   ];
   const DEFAULT_MAP = KEYS.map(k => COLUMNS[k.row][k.col] * 6 + k.row);
 
+  // Tecla que ficou sem calibrar volta ao mapa original, se o LED dela não estiver em outra tecla.
+  function completeMap(map) {
+    const used = new Set(map.filter(led => led >= 0));
+    return map.map((led, key) => (led >= 0 || used.has(DEFAULT_MAP[key]) ? led : DEFAULT_MAP[key]));
+  }
+
   // colors: uma cor '#rrggbb' por tecla. map: tecla -> número do LED.
   function buildReport(colors, map, brightness = 1) {
     const data = new Uint8Array(REPORT_SIZE);
@@ -221,7 +227,7 @@
   }
 
   // 7 bandas de frequência, cada uma numa coluna própria, com uma coluna apagada no meio.
-  const BAND_EDGES = [50, 130, 300, 600, 1200, 2500, 5000, 12000];
+  const BAND_EDGES = [40, 180, 350, 700, 1400, 2800, 5600, 12000];
   const BARS = 7; // a fileira dos F não comporta mais colunas sem encostar
   // Em cada fileira, a tecla mais perto da posição da barra que não encoste na da barra anterior.
   const BAR_KEYS = Array.from({ length: BARS }, () => []);
@@ -284,6 +290,6 @@
     return frame;
   }
 
-  const api = { VENDOR_ID, PRODUCT_ID, REPORT_ID, REPORT_SIZE, LED_COUNT, KEYS, DEFAULT_MAP, EFFECTS, REACTIVE, buildReport, textColumns, marqueeFrame, effectFrame, reactiveFrame, equalize, musicFrame, keyColor, BAND_EDGES, BAR_KEYS, spellKeys, spellFrame };
+  const api = { VENDOR_ID, PRODUCT_ID, REPORT_ID, REPORT_SIZE, LED_COUNT, KEYS, DEFAULT_MAP, completeMap, EFFECTS, REACTIVE, buildReport, textColumns, marqueeFrame, effectFrame, reactiveFrame, equalize, musicFrame, keyColor, BAND_EDGES, BAR_KEYS, spellKeys, spellFrame };
   if (typeof module !== 'undefined') module.exports = api; else root.K500 = api;
 })(this);

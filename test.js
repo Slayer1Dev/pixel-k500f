@@ -11,6 +11,14 @@ test('o mapa padrão não repete LED e cabe no pacote', () => {
   assert.ok(K.DEFAULT_MAP.every(led => led >= 0 && led < K.LED_COUNT));
 });
 
+test('calibração pela metade não apaga o resto do teclado', () => {
+  const partial = K.KEYS.map((k, i) => (k.col < 4 ? K.DEFAULT_MAP[i] : -1));
+  assert.deepStrictEqual(K.completeMap(partial), K.DEFAULT_MAP);
+  // LED já usado em outra tecla não é repetido.
+  const moved = K.KEYS.map((k, i) => (i === 0 ? K.DEFAULT_MAP[1] : -1));
+  assert.strictEqual(K.completeMap(moved)[1], -1);
+});
+
 test('o pacote usa só o comando de cor direta', () => {
   const data = K.buildReport(['#ff8000'], [2]);
   assert.strictEqual(data.length, 519);
