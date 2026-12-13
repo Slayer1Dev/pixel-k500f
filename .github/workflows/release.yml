@@ -24,4 +24,4 @@ jobs:
         run: >
           gh release create "$GITHUB_REF_NAME" release/Pixel-Setup-*.exe
           --title "Pixel $GITHUB_REF_NAME"
-          --notes "Instalador para Windows 10 e 11. Ele não é assinado: se o Windows avisar, clique em Mais informações e Executar assim mesmo. Teclado suportado: Machenike K500F-B81, ligado pelo cabo."
+          --notes "Instalador para Windows 10 e 11. Ele não é assinado: se o Windows avisar, clique em Mais informações e Executar assim mesmo. Suporta Machenike K500F-B81 por cabo e Attack Shark X85 SONIX por cabo ou receptor 2,4 GHz."

@@ -11,7 +11,11 @@ body { margin: 0; height: 100vh; display: grid; grid-template-columns: 208px 1fr
 aside { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .brand { display: flex; gap: 12px; align-items: center; padding: 20px 20px 16px; fill: var(--text); }
 h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.2px; }
-.brand p { margin: 0; color: var(--muted); font-size: 11.5px; }
+select { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); padding: 6px; border-radius: 6px; cursor: pointer; }
+#profile { margin-top: 4px; font-size: 12px; width: 132px; }
+#wireless { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+#radioHint, #battery { margin: 5px 0 0; color: #b8bbc2; font-size: 12.5px; }
+#battery { margin: 0 0 0 auto; }
 nav { flex: 1; overflow-y: auto; padding: 0 10px 10px; }
 nav h3 { margin: 16px 10px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 nav button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 10px; border-radius: 6px; color: #c4c6cb; }
@@ -71,3 +75,11 @@ input[type=text] { flex: 1; font-size: 16px; letter-spacing: .12em; text-transfo
 .only { display: none; }
 body[data-mode=text] .only.text, body[data-mode=spell] .only.spell,
 body[data-mode=paint] .only.paint, body[data-mode=anim] .only.anim, body[data-mode=music] .only.music { display: flex; }
+
+body[data-profile=radio] .stage { margin-top: 14px; margin-bottom: 5px; }
+body[data-profile=radio] .panel { margin-top: 5px; gap: 9px; padding: 12px 16px; }
+body[data-profile=radio] #status:empty { display: none; }
+@media (max-height: 760px) {
+  body[data-profile=radio] main { padding-block: 12px; }
+  body[data-profile=radio] .stage { --u: min(52px, calc((100vw - 208px - 90px) / 16.35)); }
+}

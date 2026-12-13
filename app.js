@@ -1,7 +1,9 @@
 (function () {
   'use strict';
-  const { KEYS, DEFAULT_MAP, completeMap, LED_COUNT, VENDOR_ID, PRODUCT_ID, REPORT_ID, EFFECTS, REACTIVE,
-    buildReport, textColumns, marqueeFrame, effectFrame, reactiveFrame, equalize, musicFrame, keyColor, BAND_EDGES, spellKeys, spellFrame } = window.K500;
+  const K = window.K500, HID = window.PixelHID;
+  const { EFFECTS, REACTIVE, equalize, BAND_EDGES, textColumns } = K;
+  let KEYS, DEFAULT_MAP, completeMap, LED_COUNT, marqueeFrame, effectFrame,
+    reactiveFrame, musicFrame, keyColor, spellKeys, spellFrame;
   const $ = id => document.getElementById(id);
   const blank = () => KEYS.map(() => '#000000');
 
@@ -11,19 +13,20 @@
   };
   const validFrames = f => Array.isArray(f) && f.length > 0 &&
     f.every(q => Array.isArray(q) && q.length === KEYS.length && q.every(c => /^#[0-9a-f]{6}$/i.test(c)));
-  const validMap = m => Array.isArray(m) && m.length === KEYS.length && m.every(Number.isInteger);
+  const validMap = m => Array.isArray(m) && m.length === KEYS.length &&
+    m.every(n => Number.isInteger(n) && n < LED_COUNT && (n === -1 || n >= (model === 'x85' ? 1 : 0)));
 
-  let frames = store.get('k500.frames', null);
-  if (!validFrames(frames)) frames = [blank()];
-  let map = store.get('k500.map', null);
-  map = completeMap(validMap(map) ? map : DEFAULT_MAP);
+  let frames, map, els, model, profile, connecting = false, writing = false, sending = null;
+  let bars = [], batteryTime = 0;
+  const initial = store.get('pixel.profile', new URLSearchParams(location.search).get('keyboard') || 'k500');
+  const field = key => model + '.' + key;
 
   let current = 0, mode = 'rainbow', device = null, wanted = false, paused = false;
   let painting = false, step = 0, lastStep = 0, modeStart = 0, calibrating = -1, presses = [], audio = null;
   let choice = 'rgb'; // 'rgb' ou uma cor sólida '#rrggbb'
 
   // ---------- teclado na tela ----------
-  const els = KEYS.map(k => {
+  function makeKey(k) {
     const el = document.createElement('button');
     el.className = 'key';
     el.textContent = k.label;
@@ -39,12 +42,12 @@
     el.addEventListener('pointerenter', () => { if (painting && calibrating < 0) paint(k.id); });
     $('keyboard').appendChild(el);
     return el;
-  });
+  }
   addEventListener('pointerup', () => { painting = false; });
 
   function paint(id) {
     frames[current][id] = $('eraser').checked ? '#000000' : keyColor(choice, id);
-    store.set('k500.frames', frames);
+    store.set(field('frames'), frames);
   }
   function press(key) { presses.push({ key, t: performance.now() / 1000 }); }
 
@@ -59,7 +62,7 @@
       presses = presses.filter(p => seconds - p.t < 20);
       return reactiveFrame(mode, presses, seconds, color);
     }
-    if (mode === 'music') return musicFrame(levels(), color);
+    if (mode === 'music') { bars = levels(); return musicFrame(bars, color); }
     if (now - lastStep >= 1000 / speed) { step++; lastStep = now; }
     if (mode === 'anim') return painting ? frames[current] : frames[step % frames.length];
     if (mode === 'spell') return spellFrame(spellKeys($('text').value), step, color);
@@ -72,14 +75,20 @@
       els[i].style.background = lit ? hex : '';
       els[i].style.setProperty('--glow', hex + '80');
       els[i].classList.toggle('lit', lit);
+      const n = parseInt(hex.slice(1), 16);
+      const lightness = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+      els[i].style.color = lit && lightness < 115 ? '#fff' : '';
     });
   }
 
   // ---------- música: áudio que está tocando no PC ----------
+  let startingMusic = false;
   async function startMusic() {
-    if (audio) return;
+    if (audio || startingMusic) return;
+    startingMusic = true;
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      if (mode !== 'music') { stream.getTracks().forEach(t => t.stop()); return; }
       stream.getVideoTracks().forEach(t => t.stop());
       if (!stream.getAudioTracks().length) throw new Error('marque "compartilhar áudio" na janela que abre');
       const context = new AudioContext();
@@ -93,7 +102,7 @@
       stream.getAudioTracks()[0].onended = () => { stopMusic(); if (mode === 'music') startMusic(); };
     } catch (err) {
       status(`Sem acesso ao som: ${err.message}`);
-    }
+    } finally { startingMusic = false; }
   }
   function stopMusic() {
     if (!audio) return;
@@ -114,20 +123,41 @@
   }
 
   // ---------- envio ----------
-  // Um envio por vez: o próximo só sai depois que o anterior terminou.
+  const brightness = () => Number($('brightness').value) / 100;
+  const status = text => { $('status').textContent = text; };
+  async function checkBattery(d) {
+    const percent = await HID.battery(d);
+    $('battery').textContent = 'Bateria ' + percent + '%';
+    batteryTime = Date.now();
+  }
+
+  async function send(d, colors) {
+    if (profile === 'radio') {
+      if (Date.now() - batteryTime > 60000) await checkBattery(d);
+      if ($('output').value === 'bars') {
+        await HID.exchange(d, HID.bars(KEYS, colors, brightness(), mode === 'music' ? bars : null, choice));
+      }
+      return;
+    }
+    const args = calibrating >= 0 ? [['#ffffff'], [calibrating], 1] : [colors, map, brightness()];
+    if (profile === 'usb') await HID.usbFrame(d, ...args);
+    else await d.sendFeatureReport(K.REPORT_ID, K.buildReport(...args));
+  }
+
   async function loop() {
     const colors = frameNow(performance.now());
     if (calibrating < 0) show(colors);
-    if (device && !paused) {
+    if (device && !paused && !writing) {
+      const currentDevice = device;
       try {
-        const report = calibrating >= 0
-          ? buildReport(['#ffffff'], [calibrating])
-          : buildReport(colors, map, Number($('brightness').value) / 100);
-        await device.sendFeatureReport(REPORT_ID, report);
-      } catch {
-        await drop();
-        status('O teclado parou de responder. Tentando de novo…');
-      }
+        sending = send(currentDevice, colors);
+        await sending;
+      } catch (err) {
+        if (device === currentDevice) {
+          await drop();
+          status(err.message + ' Tentando de novo…');
+        }
+      } finally { sending = null; }
     }
     ticker.next();
   }
@@ -144,49 +174,141 @@
   })();
 
   // ---------- conexão ----------
-  const status = text => { $('status').textContent = text; };
-  const isLightChannel = d => d.vendorId === VENDOR_ID && d.productId === PRODUCT_ID &&
-    d.collections.some(c => c.usagePage === 0xff00 && c.featureReports.some(r => r.reportId === REPORT_ID));
-
   function connected(on) {
     $('device').classList.toggle('on', on);
-    $('deviceText').textContent = on ? 'K500F conectado' : 'Desconectado';
+    $('deviceText').textContent = on ? (model === 'x85' ? 'X85 conectado' : 'K500F conectado') : 'Desconectado';
     $('connect').textContent = on ? 'Desconectar' : 'Conectar';
+    $('apply').disabled = !on || writing;
+    if (!on) $('battery').textContent = '';
   }
 
-  async function connect(ask = true) {
-    if (device) return;
-    if (!navigator.hid) return status('Este navegador não fala com USB. Use o Chrome ou o Edge.');
+  function setLayout(id) {
+    profile = $('profile').value = id;
+    const layout = id === 'k500' ? K : K.X85;
+    model = layout.model;
+    ({ KEYS, DEFAULT_MAP, completeMap, LED_COUNT, marqueeFrame, effectFrame,
+      reactiveFrame, musicFrame, keyColor, spellKeys, spellFrame } = layout);
+    frames = store.get(field('frames'), null);
+    if (!validFrames(frames)) {
+      frames = [model === 'x85' ? KEYS.map(k => ['KeyW','KeyA','KeyS','KeyD'].includes(k.code) ? '#ff0000' : '#0000ff') : blank()];
+    }
+    map = savedMap();
+    current = 0;
+    painting = false;
+    presses = [];
+    els?.forEach(el => el.remove());
+    els = KEYS.map(makeKey);
+    $('calibrate').hidden = id === 'radio';
+    $('wireless').hidden = id !== 'radio';
+    document.body.dataset.profile = id;
+    showReset();
+    frameLabel();
+    connected(false);
+    loadPrefs();
+  }
+
+  async function connect(ask = true, auto = false) {
+    if (device || connecting || writing) return;
+    if (!navigator.hid) return status('Use Chrome ou Edge para conectar o teclado.');
+    connecting = $('profile').disabled = $('connect').disabled = true;
+    let found;
     try {
-      let found = (await navigator.hid.getDevices()).find(isLightChannel);
-      if (!found && ask) {
-        found = (await navigator.hid.requestDevice({ filters: [{ vendorId: VENDOR_ID, productId: PRODUCT_ID }] })).find(isLightChannel);
+      const devices = await navigator.hid.getDevices();
+      found = devices.find(d => HID.identify(d) === profile);
+      if (!found && auto) {
+        found = devices.find(d => ['k500','usb'].includes(HID.identify(d)));
+        if (found) setLayout(HID.identify(found));
       }
-      if (!found) { if (ask) status('Não achei o canal de luz do teclado.'); return; }
+      if (!found && ask) {
+        const list = await navigator.hid.requestDevice({ filters: [HID.profiles[profile]] });
+        found = list.find(d => HID.identify(d) === profile);
+      }
+      if (!found) {
+        if (devices.some(d => HID.identify(d) === 'radio') && profile !== 'radio')
+          status('Usando o Attack Shark sem fio? Escolha X85 · 2,4 GHz no menu à esquerda.');
+        else if (ask) status('Teclado não encontrado. Confira o modelo e a conexão no menu à esquerda.');
+        return;
+      }
       if (!found.opened) await found.open();
+      if (profile === 'radio') {
+        wanted = true;
+        await checkBattery(found);
+      }
       device = found;
       wanted = true;
       connected(true);
+      store.set('pixel.profile', profile);
       status('');
     } catch (err) {
-      status(`Não conectou: ${err.message}`);
+      if (found?.opened) await found.close().catch(() => {});
+      status('Não conectou. ' + err.message);
+    } finally {
+      connecting = $('profile').disabled = $('connect').disabled = false;
     }
   }
 
   async function drop() {
     const old = device;
     device = null;
+    if (calibrating >= 0) cancelCalibration();
     connected(false);
-    if (old) await old.close().catch(() => {});
+    if (old) {
+      await sending?.catch(() => {});
+      await old.close().catch(() => {});
+    }
   }
-  // Se o cabo sair ou o PC dormir, volta sozinho.
   setInterval(() => { if (wanted && !device) connect(false); }, 2000);
+  navigator.hid?.addEventListener('disconnect', e => { if (e.device === device) drop(); });
+
+  // O receptor só recebe um perfil persistente quando o usuário pede.
+  HID.presets.forEach((name,i) => $('preset').add(new Option(name, i)));
+  $('preset').value = '11';
+  function updateOutput() {
+    const out = $('output').value;
+    $('preset').hidden = out !== 'native';
+    $('apply').hidden = out === 'bars';
+    $('radioHint').textContent = {
+      bars: 'Efeitos e música viram barras de luz na paleta do X85. Use o cabo para RGB exato em tempo real.',
+      native: 'O X85 executa o efeito escolhido acima. Gravar substitui a iluminação atual do teclado.',
+      picture: 'Gravar substitui o desenho do X85 pelas cores do quadro visível. Para animar por tecla, use o cabo.',
+    }[out];
+  }
+  $('output').onchange = () => {
+    store.set('x85.output', $('output').value);
+    updateOutput();
+    status('');
+  };
+  $('apply').onclick = async () => {
+    if (writing || !device || profile !== 'radio' || $('output').value === 'bars') return;
+    const d = device;
+    const preset = $('output').value === 'picture' ? 'picture' : Number($('preset').value);
+    const packets = HID.radioProfile(preset, choice, brightness(), Number($('speed').value),
+      frameNow(performance.now()), map);
+    const controls = ['profile','apply','output','connect','preset'];
+    writing = true;
+    controls.forEach(id => $(id).disabled = true);
+    status('Enviando ao X85…');
+    try {
+      await sending;
+      for (const report of packets) {
+        await HID.exchange(d, report);
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      status('O X85 confirmou o recebimento.');
+    } catch (err) {
+      status('Envio incompleto. ' + err.message);
+    } finally {
+      writing = false;
+      controls.forEach(id => $(id).disabled = false);
+      $('apply').disabled = !device;
+    }
+  };
 
   // ---------- calibração ----------
-  const calibrationStatus = () => status(`Calibrando ${calibrating + 1} de ${LED_COUNT}: clique na tela na tecla que acendeu.`);
+  const calibrationStatus = () => status(`Calibrando ${calibrating + (model === 'x85' ? 0 : 1)} de ${LED_COUNT - (model === 'x85' ? 1 : 0)}: clique na tela na tecla que acendeu.`);
   function startCalibration() {
     if (!device) return status('Conecte o teclado antes de calibrar.');
-    calibrating = 0;
+    calibrating = model === 'x85' ? 1 : 0;
     map = KEYS.map(() => -1);
     show(blank());
     $('skip').hidden = $('stop').hidden = $('cancel').hidden = false;
@@ -202,12 +324,12 @@
     if (calibrating >= LED_COUNT || map.every(led => led >= 0)) return endCalibration();
     calibrationStatus();
   }
-  const savedMap = () => { const m = store.get('k500.map', null); return completeMap(validMap(m) ? m : DEFAULT_MAP); };
+  const savedMap = () => { const m = store.get(field('map'), null); return completeMap(validMap(m) ? m : DEFAULT_MAP); };
   // "Restaurar teclas" só aparece quando existe uma calibração salva.
-  const showReset = () => { $('reset').hidden = localStorage.getItem('k500.map') === null; };
+  const showReset = () => { $('reset').hidden = localStorage.getItem(field('map')) === null; };
   function resetMap() {
     if (calibrating >= 0) closeCalibration();
-    localStorage.removeItem('k500.map');
+    localStorage.removeItem(field('map'));
     map = DEFAULT_MAP.slice();
     showReset();
     status('Mapa de teclas original restaurado.');
@@ -225,7 +347,7 @@
     closeCalibration();
     const missing = map.filter(led => led < 0).length;
     if (missing < KEYS.length) {
-      store.set('k500.map', map);
+      store.set(field('map'), map);
       map = completeMap(map);
       status(`Calibração salva. Teclas não calibradas (${missing}) seguem o mapa original.`);
     } else {
@@ -260,7 +382,13 @@
       const button = document.createElement('button');
       button.dataset.mode = id;
       button.textContent = name;
-      button.onclick = () => setMode(id);
+      button.onclick = () => {
+      if (profile === 'radio' && !writing) {
+        $('output').value = id === 'paint' || id === 'static' ? 'picture' : 'bars';
+        $('output').onchange();
+      }
+      setMode(id);
+    };
       $('modes').appendChild(button);
       buttons.push(button);
     });
@@ -282,11 +410,21 @@
   // ---------- controles ----------
   const prefs = ['color', 'brightness', 'speed', 'sensitivity', 'text'];
   function savePrefs() {
-    store.set('k500.prefs', { mode, choice, ...Object.fromEntries(prefs.map(id => [id, $(id).value])) });
+    store.set(field('prefs'), { mode, choice, ...Object.fromEntries(prefs.map(id => [id, $(id).value])) });
   }
-  const saved = store.get('k500.prefs', {});
+  function loadPrefs() {
+    const saved = store.get(field('prefs'), {});
+    prefs.forEach(id => { $(id).value = typeof saved[id] === 'string' ? saved[id] : $(id).defaultValue; });
+    if (profile === 'radio') {
+      const output = store.get('x85.output', 'picture');
+      $('output').value = ['bars','picture','native'].includes(output) ? output : 'picture';
+      updateOutput();
+    }
+    setMode(saved.mode || (model === 'x85' ? 'paint' : 'rainbow'));
+    choose(/^(rgb|#[0-9a-f]{6})$/i.test(saved.choice) ? saved.choice : 'rgb');
+    turnKnob();
+  }
   prefs.forEach(id => {
-    if (typeof saved[id] === 'string') $(id).value = saved[id];
     $(id).addEventListener('input', () => { if (id === 'text') step = 0; if (id === 'brightness') turnKnob(); savePrefs(); });
   });
 
@@ -329,7 +467,7 @@
 
   const frameLabel = () => { $('frameLabel').textContent = `Quadro ${current + 1} de ${frames.length}`; };
   const setFrame = i => { current = (i + frames.length) % frames.length; frameLabel(); };
-  const saveFrames = () => store.set('k500.frames', frames);
+  const saveFrames = () => store.set(field('frames'), frames);
   // Na animação, trocar de quadro leva para o Desenhar, para ver o quadro parado.
   const edit = action => () => { action(); if (mode === 'anim') setMode('paint'); };
 
@@ -351,7 +489,7 @@
 
   $('export').onclick = () => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ frames, map })], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ model, frames, map })], { type: 'application/json' }));
     a.download = 'pixel-desenho.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -359,9 +497,10 @@
   $('import').onchange = async e => {
     try {
       const data = JSON.parse(await e.target.files[0].text());
+      if ((data.model ?? 'k500') !== model) return status('Este desenho pertence a outro modelo de teclado.');
       if (!validFrames(data.frames)) throw new Error('formato');
       frames = data.frames;
-      if (validMap(data.map)) { map = completeMap(data.map); store.set('k500.map', map); showReset(); }
+      if (validMap(data.map)) { map = completeMap(data.map); store.set(field('map'), map); showReset(); }
       setFrame(0);
       saveFrames();
     } catch { status('Arquivo inválido.'); }
@@ -378,16 +517,21 @@
 
   // Usado pelo programa de bandeja (main.js).
   window.pixel = {
-    autoConnect: () => { if (mode === 'music') startMusic(); return connect(true); },
+    autoConnect: () => { if (mode === 'music') startMusic(); return connect(true, true); },
     togglePause: () => { paused = !paused; status(paused ? 'Luzes pausadas.' : ''); return paused; },
     setMode,
   };
 
-  setMode(saved.mode);
-  choose(/^(rgb|#[0-9a-f]{6})$/i.test(saved.choice) ? saved.choice : 'rgb');
-  turnKnob();
-  showReset();
-  frameLabel();
-  connect(false);
+  $('profile').onchange = async () => {
+    const id = $('profile').value;
+    wanted = false;
+    $('profile').disabled = $('connect').disabled = true;
+    await drop();
+    setLayout(id);
+    await connect(true);
+    $('profile').disabled = $('connect').disabled = false;
+  };
+  setLayout(Object.hasOwn(HID.profiles, initial) ? initial : 'k500');
+  if (!navigator.userAgent.includes('Electron/')) connect(false, true);
   loop();
 })();

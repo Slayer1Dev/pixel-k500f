@@ -2,8 +2,10 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, session, desktopCapturer, shell } = require('electron');
 const path = require('path');
 
-const VENDOR_ID = 0x258a;
-const PRODUCT_ID = 0x010c;
+const { profiles } = require('./hid.js');
+// Atalho opcional para usar o X85 em paralelo com uma instalação anterior do Pixel.
+const radioShortcut = process.argv.includes('--x85-radio');
+if (radioShortcut) app.setPath('userData', path.join(app.getPath('appData'), 'Pixel X85'));
 const hidden = process.argv.includes('--hidden');
 let win, tray, paused = false, quitting = false;
 
@@ -29,6 +31,7 @@ function show() {
 
 function menu() {
   const startup = { path: process.execPath, args: app.isPackaged ? ['--hidden'] : [app.getAppPath(), '--hidden'] };
+  if (radioShortcut) startup.args.push('--x85-radio');
   return Menu.buildFromTemplate([
     { label: 'Abrir Pixel', click: show },
     { label: 'Pausar luzes', type: 'checkbox', checked: paused, click: async () => { paused = await run('window.pixel.togglePause()'); } },
@@ -40,12 +43,14 @@ function menu() {
 }
 
 function allowKeyboard() {
-  const isKeyboard = d => d.vendorId === VENDOR_ID && d.productId === PRODUCT_ID;
+  const isKeyboard = d => Object.values(profiles).some(p => p.vendorId === d.vendorId && p.productId === d.productId);
   const ses = session.defaultSession;
   ses.setDevicePermissionHandler(details => details.deviceType === 'hid' && isKeyboard(details.device));
   ses.on('select-hid-device', (event, details, callback) => {
     event.preventDefault();
-    const found = details.deviceList.find(d => isKeyboard(d) && d.collections.some(c => c.usagePage === 0xff00));
+    const found = details.deviceList.find(d => Object.values(profiles).some(p =>
+      d.vendorId === p.vendorId && d.productId === p.productId &&
+      d.collections.some(c => c.usagePage === p.usagePage)));
     callback(found ? found.deviceId : '');
   });
   // Modo música: ouve o som que sai do computador, sem gravar nada.
@@ -66,7 +71,7 @@ else {
       webPreferences: { backgroundThrottling: false },
     });
     win.removeMenu();
-    win.loadFile(path.join(__dirname, 'index.html'));
+    win.loadFile(path.join(__dirname, 'index.html'), radioShortcut ? { query: { keyboard: 'radio' } } : {});
     win.webContents.setWindowOpenHandler(({ url }) => {
       if (url.startsWith('https://github.com/')) shell.openExternal(url);
       return { action: 'deny' };
