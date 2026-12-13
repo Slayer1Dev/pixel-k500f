@@ -59,16 +59,58 @@ test('USB interrompe o envio se o teclado recusar o cabeçalho',async()=>{
   assert.equal(count,1);
 });
 
+const R = require('./radio.js');
+const live = (mode, t, choice='rgb', height=1, levels=[]) =>
+  R.render(X.KEYS,X.effectFrame(mode in X.EFFECTS ? mode : 'static',t,choice),mode,t,choice,height,levels);
+
 test('2,4 GHz separa as 7 barras e confere a soma, inclusive em silêncio',()=>{
-  const p = H.bars(X.KEYS,colors,1,[1,0.5,1,1,1,1,1],'rgb');
+  const p = H.bars(live('music',0,'rgb',1,[1,0.5,1,1,1,1,1]));
   assert.equal(p.length,32);
-  assert.deepEqual([...p.slice(0,21)],[11,28,0,3,0,0,0,6,0,3,0,6,0,6,0,6,0,6,0,6,0]);
+  assert.deepEqual([...p.slice(0,21)],[11,28,0,5,0,0,0,0,6,0,3,0,6,0,6,0,6,0,6,0,6]);
   assert.equal(p[31],checksum(p));
-  assert.ok(H.bars(X.KEYS,colors,1,[],'rgb').slice(6,31).every(x=>x===0));
+  assert.ok(H.bars(live('music',0)).slice(6,31).every(x=>x===0));
+});
+
+test('X85 usa IDs de paleta do driver em vez do índice do botão',()=>{
+  const codes = {'#ffffff':6,'#ff0000':7,'#ff8000':8,'#ffff00':9,'#0000ff':10,'#00ff00':11};
+  for (const [color,code] of Object.entries(codes)) {
+    for (const id of Object.keys(X.EFFECTS)) {
+      const radio = live(id,1.17,color);
+      assert.deepEqual([...H.bars(radio).slice(3,6)],[code,0,0]);
+      assert.ok(radio.preview.every(c=>c==='#000000'||c===color));
+    }
+  }
+  assert.equal(R.nearest('#ff3b30')[2],7);
+  assert.equal(R.nearest('#30d158')[2],11);
+});
+
+test('Fogo colorido usa chamas quentes, sem arco-íris por fileira',()=>{
+  const frames = Array.from({length:90},(_,i)=>live('fire',i/18));
+  assert.ok(frames.every(f=>f.preview.every(c=>['#ff8000','#240000'].includes(c))));
+  assert.ok(frames.every((f,i)=>f.heights.join()===live('fire',i/18,'#ffffff').heights.join()));
+  assert.ok(frames.every(f=>f.foreground===8 && f.background===7 && f.backlight===14));
+  assert.ok(new Set(frames.map(f=>f.heights.join(''))).size > 75);
+  const changes = frames.slice(1).flatMap((f,i)=>f.heights.map((v,j)=>Math.abs(v-frames[i].heights[j])));
+  assert.ok(changes.reduce((a,b)=>a+b)/changes.length < 1);
+});
+
+test('a prévia segue o mapa físico, inclusive teclas largas e setas',()=>{
+  const frame = live('music',1,'#ff0000',1,[0,0,1,0,0,0,0]);
+  const lit = X.KEYS.filter(k=>frame.preview[k.id]==='#ff0000').map(k=>k.code);
+  assert.deepEqual(lit,['F5','Digit6','KeyY','KeyH','KeyB','Space']);
+});
+
+test('as animações por rádio variam no tempo, sem mensagens de gravação',()=>{
   for (const id of Object.keys(X.EFFECTS)) {
-    const frame = H.bars(X.KEYS,X.effectFrame(id,0,'rgb'),1,null,'rgb');
-    assert.equal(frame[0],11);
-    assert.ok(frame.slice(6,27).every(x=>x<=6));
+    const seen = new Set();
+    for(let i=0;i<70;i++){
+      const packet = H.bars(live(id,i/12));
+      assert.equal(packet[0],11);
+      assert.ok(packet.slice(6,27).every(x=>x<=6));
+      assert.equal(packet[31],checksum(packet));
+      seen.add(packet.slice(6,21).join(''));
+    }
+    if(id!=='static') assert.ok(seen.size>=5,id);
   }
 });
 

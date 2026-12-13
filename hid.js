@@ -100,26 +100,8 @@
   }
 
   // No rádio o canal de música transporta alturas de 0 a 6, sem RGB individual.
-  function bars(keys, colors, brightness, levels, choice) {
-    const heights = Array(21).fill(0);
-    if (levels) {
-      levels.forEach((v,i) => { heights[1 + 2*i] = Math.round(v * 6 * brightness); });
-    } else {
-      keys.forEach((k,i) => {
-        const col = Math.min(14, Math.floor(k.x + k.w / 2));
-        const [r,g,b] = rgb(colors[i], brightness);
-        const light = choice === 'rgb' ? (r + g + b) / 2 : Math.max(r,g,b);
-        heights[col] = Math.max(heights[col], Math.round(light / 255 * 6));
-      });
-    }
-    const palette = choice === 'rgb' ? 3 : 5 + nearestColor(choice);
-    return packet([0x0b,28,0,palette,0,0,...heights.map(n => Math.min(6,n))]);
-  }
-  function nearestColor(choice) {
-    const target = rgb(choice,1);
-    const distances = ['#ffffff','#ff0000','#ff8000','#ffff00','#00ff00','#00ffff','#0000ff','#9000ff']
-      .map(hex => rgb(hex,1).reduce((s,c,i) => s + (c-target[i])**2,0));
-    return distances.indexOf(Math.min(...distances));
+  function bars({ foreground, background, backlight, heights }) {
+    return packet([0x0b,28,0,foreground,background,backlight,...heights]);
   }
 
   const presets = ['Desligado','Estático','Acender ao toque','Apagar ao toque','Cintilar','Queda',

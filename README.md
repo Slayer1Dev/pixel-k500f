@@ -30,7 +30,7 @@ Feche outros programas de RGB e escolha o teclado no menu abaixo de **Pixel**. D
 ### X85 sem fio
 
 - **Desenhar** abre a opção **Cor por tecla**. Pinte na tela e clique em **Gravar no X85** para substituir o desenho do teclado pelo quadro exibido.
-- **Equalizador** e os efeitos animados usam **Barras ao vivo**. O receptor recebe alturas e uma paleta. A prévia mostra o efeito original do Pixel, que pode ter cores e detalhes diferentes das barras.
+- **Equalizador** e os efeitos animados usam **Barras ao vivo**. A prévia e o receptor usam as mesmas alturas por coluna. Escolha branco, vermelho, laranja, amarelo, verde ou azul. Em **Colorido**, o Fogo usa laranja com fundo vermelho suave. Nos demais efeitos o teclado controla o ciclo de cores, então a fase pode diferir da prévia. O controle **Altura** regula a amplitude das barras.
 - Para usar um dos 19 efeitos internos ou apagar a iluminação, selecione **Efeito do X85**, escolha o efeito e clique em **Gravar no X85**.
 - O receptor é compartilhado por vários modelos. Selecione essa opção somente para o X85 SONIX. Bluetooth e outras revisões não foram validados.
 - O argumento opcional `--x85-radio` inicia com o receptor como primeira escolha e usa uma pasta de preferências própria (Pixel X85), permitindo coexistir com a versão anterior.

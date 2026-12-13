@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const K = window.K500, HID = window.PixelHID;
+  const K = window.K500, HID = window.PixelHID, Radio = window.X85Radio;
   const { EFFECTS, REACTIVE, equalize, BAND_EDGES, textColumns } = K;
   let KEYS, DEFAULT_MAP, completeMap, LED_COUNT, marqueeFrame, effectFrame,
     reactiveFrame, musicFrame, keyColor, spellKeys, spellFrame;
@@ -131,12 +131,11 @@
     batteryTime = Date.now();
   }
 
-  async function send(d, colors) {
+  const liveBars = () => profile === 'radio' && $('output').value === 'bars';
+  async function send(d, colors, radio) {
     if (profile === 'radio') {
       if (Date.now() - batteryTime > 60000) await checkBattery(d);
-      if ($('output').value === 'bars') {
-        await HID.exchange(d, HID.bars(KEYS, colors, brightness(), mode === 'music' ? bars : null, choice));
-      }
+      if (radio && liveBars()) await HID.exchange(d, HID.bars(radio));
       return;
     }
     const args = calibrating >= 0 ? [['#ffffff'], [calibrating], 1] : [colors, map, brightness()];
@@ -145,12 +144,15 @@
   }
 
   async function loop() {
-    const colors = frameNow(performance.now());
-    if (calibrating < 0) show(colors);
+    const now = performance.now();
+    const colors = frameNow(now);
+    const t = (now/1000 - modeStart) * Number($('speed').value)/6;
+    const radio = liveBars() ? Radio.render(KEYS, colors, mode, t, choice, brightness(), bars) : null;
+    if (calibrating < 0) show(radio ? radio.preview : colors);
     if (device && !paused && !writing) {
       const currentDevice = device;
       try {
-        sending = send(currentDevice, colors);
+        sending = send(currentDevice, colors, radio);
         await sending;
       } catch (err) {
         if (device === currentDevice) {
@@ -268,10 +270,15 @@
     $('preset').hidden = out !== 'native';
     $('apply').hidden = out === 'bars';
     $('radioHint').textContent = {
-      bars: 'Efeitos e música viram barras de luz na paleta do X85. Use o cabo para RGB exato em tempo real.',
+      bars: mode === 'fire'
+        ? 'Colorido usa chamas laranja sobre um fundo vermelho. Escolha uma cor sólida para chamas de um só tom.'
+        : 'O X85 recebe a altura de cada barra. Em Colorido, o próprio teclado controla o ciclo de cores.',
       native: 'O X85 executa o efeito escolhido acima. Gravar substitui a iluminação atual do teclado.',
       picture: 'Gravar substitui o desenho do X85 pelas cores do quadro visível. Para animar por tecla, use o cabo.',
     }[out];
+    $('strength').textContent = liveBars() ? 'Altura' : 'Brilho';
+    $('knob').title = $('knob').ariaLabel = $('strength').textContent;
+    refreshSwatches();
   }
   $('output').onchange = () => {
     store.set('x85.output', $('output').value);
@@ -383,12 +390,13 @@
       button.dataset.mode = id;
       button.textContent = name;
       button.onclick = () => {
-      if (profile === 'radio' && !writing) {
-        $('output').value = id === 'paint' || id === 'static' ? 'picture' : 'bars';
-        $('output').onchange();
-      }
-      setMode(id);
-    };
+        if (profile === 'radio' && !writing) {
+          $('output').value = id === 'paint' || id === 'static' ? 'picture' : 'bars';
+          store.set('x85.output', $('output').value);
+          status('');
+        }
+        setMode(id);
+      };
       $('modes').appendChild(button);
       buttons.push(button);
     });
@@ -402,6 +410,7 @@
     if (mode === 'music') startMusic(); else stopMusic();
     document.body.dataset.mode = mode;
     $('title').textContent = names[mode];
+    updateOutput();
     $('hint').textContent = HINTS[mode] || '';
     buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
     savePrefs();
@@ -418,7 +427,6 @@
     if (profile === 'radio') {
       const output = store.get('x85.output', 'picture');
       $('output').value = ['bars','picture','native'].includes(output) ? output : 'picture';
-      updateOutput();
     }
     setMode(saved.mode || (model === 'x85' ? 'paint' : 'rainbow'));
     choose(/^(rgb|#[0-9a-f]{6})$/i.test(saved.choice) ? saved.choice : 'rgb');
@@ -428,20 +436,31 @@
     $(id).addEventListener('input', () => { if (id === 'text') step = 0; if (id === 'brightness') turnKnob(); savePrefs(); });
   });
 
-  const swatches = ['rgb', '#00c2ff', '#8b5cf6', '#ff3d8b', '#ff3b30', '#ffb020', '#30d158', '#ffffff'].map(value => {
-    const swatch = document.createElement('button');
-    swatch.dataset.value = value;
-    if (value !== 'rgb') swatch.style.background = value;
-    swatch.title = value === 'rgb' ? 'RGB (colorido)' : 'Cor sólida ' + value;
-    swatch.setAttribute('aria-label', swatch.title);
-    swatch.onclick = () => choose(value);
-    $('swatches').appendChild(swatch);
-    return swatch;
-  });
+  const fullPalette = ['rgb', '#00c2ff', '#8b5cf6', '#ff3d8b', '#ff3b30', '#ffb020', '#30d158', '#ffffff']
+    .map(value => [value, value === 'rgb' ? 'RGB (colorido)' : 'Cor sólida ' + value]);
+  let displayedPalette;
+  function refreshSwatches() {
+    const palette = liveBars() ? Radio.palette : fullPalette;
+    if (palette !== displayedPalette) {
+      displayedPalette = palette;
+      $('color').hidden = liveBars();
+      $('swatches').replaceChildren(...palette.map(([value,label]) => {
+        const swatch = document.createElement('button');
+        swatch.dataset.value = value;
+        if (value !== 'rgb') swatch.style.background = value;
+        swatch.title = label;
+        swatch.setAttribute('aria-label', label);
+        swatch.onclick = () => choose(value);
+        return swatch;
+      }));
+    }
+    const selected = liveBars() ? Radio.nearest(choice)[0] : choice;
+    for (const b of $('swatches').children) b.setAttribute('aria-pressed', b.dataset.value === selected);
+    $('color').classList.toggle('active', !palette.some(([value]) => value === choice));
+  }
   function choose(value) {
     choice = value;
-    swatches.forEach(b => b.setAttribute('aria-pressed', b.dataset.value === value));
-    $('color').classList.toggle('active', value !== 'rgb' && !swatches.some(b => b.dataset.value === value));
+    refreshSwatches();
     savePrefs();
   }
   // Clicar no seletor já troca para a cor dele, mesmo sem mudar o valor.
