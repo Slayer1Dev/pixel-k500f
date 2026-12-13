@@ -46,7 +46,7 @@ test('USB envia oito páginas de RGB direto entre dois comandos, sem salvar',asy
   assert.equal(sent.length,10);
   assert.ok(sent.every(p=>p.length===64));
   assert.deepEqual([...sent[0].slice(0,9)],[4,32,0,0,0,0,0,0,8]);
-  assert.deepEqual([...sent[1].slice(0,4)],[1,0,0,128]);
+  assert.deepEqual([...sent[1].slice(0,8)],[0,0,0,0,1,0,0,128]);
   assert.deepEqual([...sent[9].slice(0,2)],[4,2]);
 });
 

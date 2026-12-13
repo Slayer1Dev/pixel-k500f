@@ -27,13 +27,13 @@
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const rgb = (hex, scale) => [1,3,5].map(i => Math.round(parseInt(hex.slice(i, i+2), 16) * scale));
 
-  // A tabela de tempo real é compacta. A tabela de perfil é indexada pelo próprio LED.
+  // Nas duas tabelas (ao vivo e perfil) cada LED ocupa a posição do próprio índice.
   function table(colors, map, brightness, saved) {
     const data = new Uint8Array(saved ? 576 : 512);
     colors.forEach((hex, i) => {
       const led = map[i];
       if (!Number.isInteger(led) || led < 1 || led >= 128) return;
-      data.set([led, ...rgb(hex, brightness)], 4 * (saved ? led : i));
+      data.set([led, ...rgb(hex, brightness)], 4 * led);
     });
     if (saved) data.set([0xaa,0x55], 574);
     return data;

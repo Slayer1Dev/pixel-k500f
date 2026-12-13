@@ -223,20 +223,20 @@
       // O dongle permanece enumerado mesmo quando o teclado usa o cabo.
       if (auto && profile === 'radio' && devices.some(d => HID.identify(d) === 'usb')) setLayout('usb');
       found = devices.find(d => HID.identify(d) === profile);
-      if (!found && auto && profile === 'usb' && store.get('x85.radioPaired',false)) {
-        found = devices.find(d => HID.identify(d) === 'radio');
-        if (found) setLayout('radio');
-      }
-      if (!found && auto && ask) {
+      if (!found && auto) {
         found = devices.find(d => ['k500','usb'].includes(HID.identify(d)));
         if (found) setLayout(HID.identify(found));
+      }
+      if (!found && auto && profile !== 'radio' && store.get('x85.radioPaired',false)) {
+        found = devices.find(d => HID.identify(d) === 'radio');
+        if (found) setLayout('radio');
       }
       if (!found && ask) {
         const list = await navigator.hid.requestDevice({ filters: [HID.profiles[profile]] });
         found = list.find(d => HID.identify(d) === profile);
       }
       if (!found) {
-        if (profile === 'usb' && !ask) wanted = true;
+        if (auto) wanted = true;
         if (devices.some(d => HID.identify(d) === 'radio') && profile !== 'radio')
           status('Usando o Attack Shark sem fio? Escolha X85 · 2,4 GHz no menu à esquerda.');
         else if (ask) status('Teclado não encontrado. Confira o modelo e a conexão no menu à esquerda.');
@@ -271,10 +271,13 @@
       await old.close().catch(() => {});
     }
   }
-  setInterval(() => { if (wanted && !device) connect(false, model === 'x85'); }, 2000);
+  setInterval(() => { if (wanted && !device) connect(false, true); }, 2000);
   navigator.hid?.addEventListener('connect', async e => {
-    if (HID.identify(e.device) !== 'usb' || !wanted || model !== 'x85' || writing || connecting) return;
-    await switchProfile('usb',false);
+    const id = HID.identify(e.device);
+    // O cabo do X85 vence o receptor; qualquer teclado com fio entra se nada estiver ligado.
+    const better = id === 'usb' && profile === 'radio';
+    if (!['usb','k500'].includes(id) || !wanted || writing || connecting || (device && !better)) return;
+    await switchProfile(id,false);
   });
   navigator.hid?.addEventListener('disconnect', e => { if (e.device === device) drop(); });
 
@@ -288,7 +291,7 @@
     if (!liveBars()) $('fullPreview').checked = false;
     $('apply').hidden = out === 'bars';
     $('radioHint').textContent = {
-      bars: 'Sem fio, o X85 usa barras. Conecte o cabo e selecione USB no teclado para ver o efeito completo por tecla.',
+      bars: 'Sem fio, o X85 só aceita barras: os efeitos não ficam iguais aos da tela. Para ficarem iguais, ligue o cabo e ponha o teclado no modo USB (o Pixel troca sozinho).',
       native: 'O X85 executa o efeito escolhido acima. Gravar substitui a iluminação atual do teclado.',
       picture: 'Gravar substitui o desenho do X85 pelas cores do quadro visível. Para animar por tecla, use o cabo.',
     }[out];
