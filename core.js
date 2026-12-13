@@ -20,7 +20,8 @@
     return data;
   }
 
-  function createLayout(x85) {
+  function createLayout(reference) {
+    const x85 = !!reference;
     const LED_COUNT = x85 ? 128 : 126;
 
     // [rótulo, code do navegador, largura, espaço antes]
@@ -46,7 +47,12 @@
       let x = 0;
       row.forEach(([label, code, w = 1, gap = 0], c) => {
         x += gap;
-        KEYS.push({ id: KEYS.length, label, code, row: r, col: c, x, w });
+        const id = KEYS.length;
+        // O Del extra na primeira linha do X85 não deve deslocar o ruído das linhas seguintes.
+        const origin = reference?.KEYS.find(k => k.row === r && k.x === x && k.w === w);
+        const seed = origin?.id ?? (x85 ? 81 + id : id);
+        const path = r % 2 ? id + row.length - 1 - 2*c : id;
+        KEYS.push({ id, label, code, row: r, col: c, x, w, seed, path });
         x += w;
       });
     });
@@ -149,8 +155,7 @@
       vortex: fx('Movimento', 'Redemoinho', (t, color) => k => band(color, angle(k) * 180 / Math.PI + dist(k) * 30 - t * 120)),
       bloom: fx('Movimento', 'Florescer', (t, color) => k => tint(color, dist(k) * 30 - t * 80, 0.15 + 0.85 * clamp(Math.sin(t * 4 - dist(k) * 0.9)))),
       snake: fx('Movimento', 'Cobrinha', (t, color) => k => {
-        const path = k.row % 2 ? KEYS.filter(o => o.row === k.row).length - 1 - k.col : k.col;
-        const index = KEYS.filter(o => o.row < k.row).length + path;
+        const index = k.path;
         const behind = mod(Math.floor(t * 14) - index, KEYS.length);
         return behind < 10 ? tint(color, index * 4, 1 - behind / 11) : OFF;
       }),
@@ -178,12 +183,12 @@
         return tint(color, h, level);
       }),
       fire: fx('Natureza', 'Fogo', (t, color) => k => {
-        const heat = clamp((k.row - 1.5) / 4 + noise(k.id + Math.floor(t * 9) * 131) * 0.6);
+        const heat = clamp((k.row - 1.5) / 4 + noise(k.seed + Math.floor(t * 9) * 131) * 0.6);
         return color === 'rgb' ? hex([255 * Math.min(1, heat * 2), 160 * Math.max(0, heat - 0.45) * 1.8, 0]) : tint(color, 0, heat);
       }),
       stars: fx('Natureza', 'Estrelas', (t, color) => k => {
-        const phase = t * 0.7 + noise(k.id) * 7;
-        return noise(k.id * 7 + Math.floor(phase)) > 0.72 ? tint(color, noise(k.id + 3) * 360, Math.sin((phase % 1) * Math.PI)) : OFF;
+        const phase = t * 0.7 + noise(k.seed) * 7;
+        return noise(k.seed * 7 + Math.floor(phase)) > 0.72 ? tint(color, noise(k.seed + 3) * 360, Math.sin((phase % 1) * Math.PI)) : OFF;
       }),
       aurora: fx('Natureza', 'Aurora', (t, color) => k => {
         const a = Math.sin(center(k) * 0.35 + t) + Math.sin(center(k) * 0.17 - t * 0.7 + k.row * 0.6);
@@ -191,8 +196,8 @@
       }),
       plasma: fx('Natureza', 'Plasma', (t, color) => k => band(color, 90 * (Math.sin(center(k) * 0.45 + t) + Math.sin(k.row * 0.9 - t * 1.3) + Math.sin(dist(k) * 0.6 + t * 0.8)))),
       confetti: fx('Natureza', 'Confete', (t, color) => k => {
-        const clock = t * 2 + noise(k.id) * 5;
-        const seed = k.id * 31 + Math.floor(clock);
+        const clock = t * 2 + noise(k.seed) * 5;
+        const seed = k.seed * 31 + Math.floor(clock);
         return noise(seed) > 0.8 ? tint(color, noise(seed + 2) * 360, 1 - (clock % 1)) : OFF;
       }),
       heartbeat: fx('Natureza', 'Batimento', (t, color) => k => {
@@ -309,8 +314,9 @@
 
     return { model: x85 ? 'x85' : 'k500', LED_COUNT, KEYS, DEFAULT_MAP, completeMap, EFFECTS, REACTIVE, textColumns, marqueeFrame, effectFrame, reactiveFrame, equalize, musicFrame, keyColor, BAND_EDGES, BAR_KEYS, spellKeys, spellFrame };
   }
-  const api = Object.assign(createLayout(false), {
-    VENDOR_ID, PRODUCT_ID, REPORT_ID, REPORT_SIZE, buildReport, X85: createLayout(true),
+  const base = createLayout();
+  const api = Object.assign(base, {
+    VENDOR_ID, PRODUCT_ID, REPORT_ID, REPORT_SIZE, buildReport, X85: createLayout(base),
   });
   if (typeof module !== 'undefined') module.exports = api; else root.K500 = api;
 })(this);

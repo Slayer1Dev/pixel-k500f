@@ -27,13 +27,19 @@ Feche outros programas de RGB e escolha o teclado no menu abaixo de **Pixel**. D
 | Attack Shark X85 · 2,4 GHz `0C45:FEFE` | Escolha **X85 · 2,4 GHz** e acorde o teclado. Confira a bateria na tela. |
 | Attack Shark X85 · USB `0C45:8006` | Ligue o cabo de dados e coloque em modo USB. RGB por tecla ao vivo experimental, testado em simulação. |
 
+### X85 por cabo
+
+Para reproduzir a Cobrinha e os Cometas com as caudas iluminadas por tecla, conecte o cabo de dados e coloque o X85 em modo USB. O Pixel prioriza o cabo mesmo com o receptor conectado. Confira se aparece **X85 · RGB por tecla**.
+
+O Pixel usa os mesmos 22 efeitos do K500F nos dois layouts. A Cobrinha visita as 81 teclas em zigue-zague, respeitando a posição de Del e o tamanho da última fileira de cada modelo. Os Cometas têm trajetórias independentes por fileira. Os testes comparam o percurso da Cobrinha e as 78 posições de dimensões iguais nos demais efeitos.
+
 ### X85 sem fio
 
 - **Desenhar** abre a opção **Cor por tecla**. Pinte na tela e clique em **Gravar no X85** para substituir o desenho do teclado pelo quadro exibido.
-- **Equalizador** e os efeitos animados usam **Barras ao vivo**. A prévia e o receptor usam as mesmas alturas por coluna. Escolha branco, vermelho, laranja, amarelo, verde ou azul. Em **Colorido**, o Fogo usa laranja com fundo vermelho suave. Nos demais efeitos o teclado controla o ciclo de cores, então a fase pode diferir da prévia. O controle **Altura** regula a amplitude das barras.
+- **Equalizador** e os efeitos animados usam **Barras ao vivo**. O rádio recebe uma altura por coluna e uma paleta compartilhada. Por isso, as barras não reproduzem pontos isolados ou várias cores independentes. Selecione **Ver prévia USB** para comparar com o efeito completo na tela. Escolha branco, vermelho, laranja, amarelo, verde ou azul. Em **Colorido**, o Fogo usa laranja com fundo vermelho suave. Nos demais efeitos o teclado controla o ciclo de cores, então a fase pode diferir da prévia. O controle **Altura** regula a amplitude das barras.
 - Para usar um dos 19 efeitos internos ou apagar a iluminação, selecione **Efeito do X85**, escolha o efeito e clique em **Gravar no X85**.
 - O receptor é compartilhado por vários modelos. Selecione essa opção somente para o X85 SONIX. Bluetooth e outras revisões não foram validados.
-- O argumento opcional `--x85-radio` inicia com o receptor como primeira escolha e usa uma pasta de preferências própria (Pixel X85), permitindo coexistir com a versão anterior.
+- O argumento opcional `--x85-radio` seleciona o X85 na primeira abertura e usa uma pasta de preferências própria (Pixel X85), permitindo coexistir com a versão anterior.
 
 Em 13/12/2026, foram confirmados no X85 físico pelo receptor a leitura de bateria, o movimento de uma faixa de luz e um desenho com WASD vermelho e demais teclas azuis.
 

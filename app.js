@@ -63,7 +63,8 @@
       return reactiveFrame(mode, presses, seconds, color);
     }
     if (mode === 'music') { bars = levels(); return musicFrame(bars, color); }
-    if (now - lastStep >= 1000 / speed) { step++; lastStep = now; }
+    const elapsed = Math.floor((now-lastStep)*speed/1000);
+    if (elapsed > 0) { step += elapsed; lastStep += elapsed*1000/speed; }
     if (mode === 'anim') return painting ? frames[current] : frames[step % frames.length];
     if (mode === 'spell') return spellFrame(spellKeys($('text').value), step, color);
     return marqueeFrame(textColumns($('text').value), step, color, '#000000');
@@ -148,7 +149,7 @@
     const colors = frameNow(now);
     const t = (now/1000 - modeStart) * Number($('speed').value)/6;
     const radio = liveBars() ? Radio.render(KEYS, colors, mode, t, choice, brightness(), bars) : null;
-    if (calibrating < 0) show(radio ? radio.preview : colors);
+    if (calibrating < 0) show(radio && !$('fullPreview').checked ? radio.preview : colors);
     if (device && !paused && !writing) {
       const currentDevice = device;
       try {
@@ -161,24 +162,27 @@
         }
       } finally { sending = null; }
     }
-    ticker.next();
+    // Inclua o tempo de envio no período. Oito páginas USB não devem
+    // acrescentar mais um quadro inteiro de atraso a cada passo.
+    ticker.next(Math.max(0, 40 - (performance.now()-now)));
   }
 
   // Relógio num Worker: o navegador não o freia quando a janela está escondida.
   const ticker = (() => {
     try {
-      const worker = new Worker(URL.createObjectURL(new Blob(['onmessage = () => setTimeout(() => postMessage(0), 40)'])));
+      const worker = new Worker(URL.createObjectURL(new Blob(['onmessage = e => setTimeout(() => postMessage(0), e.data)'])));
       worker.onmessage = () => loop();
-      return { next: () => worker.postMessage(0) };
+      return { next: delay => worker.postMessage(delay) };
     } catch {
-      return { next: () => setTimeout(loop, 40) };
+      return { next: delay => setTimeout(loop, delay) };
     }
   })();
 
   // ---------- conexão ----------
   function connected(on) {
     $('device').classList.toggle('on', on);
-    $('deviceText').textContent = on ? (model === 'x85' ? 'X85 conectado' : 'K500F conectado') : 'Desconectado';
+    const label = { usb:'X85 · RGB por tecla', radio:'X85 · 2,4 GHz', k500:'K500F conectado' };
+    $('deviceText').textContent = on ? label[profile] : 'Desconectado';
     $('connect').textContent = on ? 'Desconectar' : 'Conectar';
     $('apply').disabled = !on || writing;
     if (!on) $('battery').textContent = '';
@@ -216,8 +220,14 @@
     let found;
     try {
       const devices = await navigator.hid.getDevices();
+      // O dongle permanece enumerado mesmo quando o teclado usa o cabo.
+      if (auto && profile === 'radio' && devices.some(d => HID.identify(d) === 'usb')) setLayout('usb');
       found = devices.find(d => HID.identify(d) === profile);
-      if (!found && auto) {
+      if (!found && auto && profile === 'usb' && store.get('x85.radioPaired',false)) {
+        found = devices.find(d => HID.identify(d) === 'radio');
+        if (found) setLayout('radio');
+      }
+      if (!found && auto && ask) {
         found = devices.find(d => ['k500','usb'].includes(HID.identify(d)));
         if (found) setLayout(HID.identify(found));
       }
@@ -226,6 +236,7 @@
         found = list.find(d => HID.identify(d) === profile);
       }
       if (!found) {
+        if (profile === 'usb' && !ask) wanted = true;
         if (devices.some(d => HID.identify(d) === 'radio') && profile !== 'radio')
           status('Usando o Attack Shark sem fio? Escolha X85 · 2,4 GHz no menu à esquerda.');
         else if (ask) status('Teclado não encontrado. Confira o modelo e a conexão no menu à esquerda.');
@@ -235,6 +246,7 @@
       if (profile === 'radio') {
         wanted = true;
         await checkBattery(found);
+        store.set('x85.radioPaired',true);
       }
       device = found;
       wanted = true;
@@ -259,7 +271,11 @@
       await old.close().catch(() => {});
     }
   }
-  setInterval(() => { if (wanted && !device) connect(false); }, 2000);
+  setInterval(() => { if (wanted && !device) connect(false, model === 'x85'); }, 2000);
+  navigator.hid?.addEventListener('connect', async e => {
+    if (HID.identify(e.device) !== 'usb' || !wanted || model !== 'x85' || writing || connecting) return;
+    await switchProfile('usb',false);
+  });
   navigator.hid?.addEventListener('disconnect', e => { if (e.device === device) drop(); });
 
   // O receptor só recebe um perfil persistente quando o usuário pede.
@@ -268,11 +284,11 @@
   function updateOutput() {
     const out = $('output').value;
     $('preset').hidden = out !== 'native';
+    $('previewField').hidden = !liveBars();
+    if (!liveBars()) $('fullPreview').checked = false;
     $('apply').hidden = out === 'bars';
     $('radioHint').textContent = {
-      bars: mode === 'fire'
-        ? 'Colorido usa chamas laranja sobre um fundo vermelho. Escolha uma cor sólida para chamas de um só tom.'
-        : 'O X85 recebe a altura de cada barra. Em Colorido, o próprio teclado controla o ciclo de cores.',
+      bars: 'Sem fio, o X85 usa barras. Conecte o cabo e selecione USB no teclado para ver o efeito completo por tecla.',
       native: 'O X85 executa o efeito escolhido acima. Gravar substitui a iluminação atual do teclado.',
       picture: 'Gravar substitui o desenho do X85 pelas cores do quadro visível. Para animar por tecla, use o cabo.',
     }[out];
@@ -406,7 +422,8 @@
     mode = names[id] ? id : 'rainbow';
     step = 0;
     presses = [];
-    modeStart = performance.now() / 1000;
+    lastStep = performance.now();
+    modeStart = lastStep / 1000;
     if (mode === 'music') startMusic(); else stopMusic();
     document.body.dataset.mode = mode;
     $('title').textContent = names[mode];
@@ -541,15 +558,16 @@
     setMode,
   };
 
-  $('profile').onchange = async () => {
-    const id = $('profile').value;
+  async function switchProfile(id, ask) {
     wanted = false;
     $('profile').disabled = $('connect').disabled = true;
     await drop();
     setLayout(id);
-    await connect(true);
+    await connect(ask);
+    if (!device && id === 'usb') wanted = true;
     $('profile').disabled = $('connect').disabled = false;
-  };
+  }
+  $('profile').onchange = () => switchProfile($('profile').value,true);
   setLayout(Object.hasOwn(HID.profiles, initial) ? initial : 'k500');
   if (!navigator.userAgent.includes('Electron/')) connect(false, true);
   loop();
